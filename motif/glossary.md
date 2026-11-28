@@ -250,6 +250,15 @@ A .NET project in the solution plan, such as `Motif.Sketch.Domain`. Not the same
 - **Status:** proposed
 - **See also:** [Project](#project)
 
+## Platform Seam
+
+A Seam the platform provides, such as `HttpMessageHandler` or `TimeProvider`, reused as it is when it's small and stable (the adapters note's rule 6). The plan writes no interface or real Fitting for it, only its fake, unless the fake comes from a package.
+
+- **Kind:** domain concept
+- **In code:** `Seam.Platform`, `Seam.Fake`, `Seam.FakePackage`
+- **Status:** proposed
+- **See also:** [Seam](#seam)
+
 ## Port
 
 A named role the application plays or needs, on the driving or driven side. Adapters plug into it. In code, a port is an interface named plainly, with no `I` prefix.
@@ -311,12 +320,12 @@ A link ending `#repo=owner/name`, naming a public GitHub repo. Every Motif tool 
 
 ## Seam
 
-The interface between an adapter and its Fitting, owned by the adapter and named for what it reaches (after Michael Feathers: a place where behaviour can be swapped without editing the code around it). Not a kind of port. In the sketch, it's a property of a driven real or simulated adapter, and nothing is drawn for it yet.
+The interface between an adapter and its Fitting, owned by the adapter and named for what it reaches (after Michael Feathers: a place where behaviour can be swapped without editing the code around it). Not a kind of port. In the sketch, an adapter's Seams are a property of a driven real or simulated adapter, the app's own or the platform's, and nothing is drawn for them yet.
 
 - **Kind:** domain concept
 - **Avoid:** inner port (it would be mistaken for a port in the sketch)
-- **In code:** `Adapter.Seam`, `PlannedSeam`
-- **See also:** [Fitting](#fitting)
+- **In code:** `Seam`, `Adapter.Seams`, `PlannedSeam`
+- **See also:** [Fitting](#fitting), [Platform Seam](#platform-seam)
 
 ## Secondary actor
 

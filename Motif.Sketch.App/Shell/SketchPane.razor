@@ -246,9 +246,44 @@
                     <input id="sk-tech" value="@a.Technology" readonly="@ReadOnly" @onchange="v => Ui.Run(() => App.SetAdapterTechnology(a.Id, Text(v)))" /></div>
                 @if (a.CanHaveSeam)
                 {
-                    <div class="field"><label for="sk-seam">Seam</label>
-                        <input id="sk-seam" value="@a.Seam" readonly="@ReadOnly" placeholder="None: it's its own Fitting" @onchange="v => Ui.Run(() => App.SetAdapterSeam(a.Id, Text(v)))" />
-                        @if (!ReadOnly) { <p class="help">Name what a deep adapter reaches, such as Folder. The plan gives it a real and a fake Fitting, in place of a fake of the port.</p> }</div>
+                    <div class="field"><label>Seams</label>
+                        @if (a.Seams.Count == 0 && newSeamFor != a.Id) { <div class="muted seam-none">None: it's its own Fitting</div> }
+                        @for (var i = 0; i < a.Seams.Count; i++)
+                        {
+                            var at = i;
+                            var seam = a.Seams[at];
+                            if (ReadOnly)
+                            {
+                                <div class="seam">@seam.Name
+                                    @if (seam.Platform)
+                                    {
+                                        <span class="muted"> · the platform's, faked by @SolutionPlanner.FakeFor(seam)@(seam.FakePackage is { } package ? $" from {package}" : "")</span>
+                                    }</div>
+                                continue;
+                            }
+                            <div class="seam">
+                                <div class="row"><input id="sk-seam-@at" value="@seam.Name" aria-label="Seam name" @onchange="v => SetSeam(a, at, seam with { Name = Text(v) })" />
+                                    <button class="x small" title="Remove this Seam" @onclick="() => SetSeams(a, a.Seams.Where((_, j) => j != at))">@SuiteIcons.Close</button></div>
+                                <label class="check"><input type="checkbox" checked="@seam.Platform" @onchange="v => SetSeam(a, at, seam with { Platform = v.Value is true })" /> The platform's</label>
+                                @if (seam.Platform)
+                                {
+                                    <div class="field"><label for="sk-seam-fake-@at">Fake</label>
+                                        <input id="sk-seam-fake-@at" value="@seam.Fake" placeholder="@SolutionPlanner.FakeFor(seam with { Fake = null })" @onchange="v => SetSeam(a, at, seam with { Fake = Text(v) })" /></div>
+                                    <div class="field"><label for="sk-seam-package-@at">Fake from package</label>
+                                        <input id="sk-seam-package-@at" value="@seam.FakePackage" placeholder="None: the plan stubs it" @onchange="v => SetSeam(a, at, seam with { FakePackage = Text(v) })" /></div>
+                                }
+                            </div>
+                        }
+                        @if (!ReadOnly)
+                        {
+                            @if (newSeamFor == a.Id)
+                            {
+                                <div class="seam"><input id="sk-seam-new" aria-label="Seam name" @onchange="v => AddSeam(a, Text(v))" @onblur="() => newSeamFor = null" /></div>
+                            }
+                            <button class="ghost small" @onclick="() => StartSeam(a)">+ Seam</button>
+                            <p class="help">Name what a deep adapter reaches, such as Folder. The plan gives your own Seam a real and a fake Fitting, in place of a fake of the port. For the platform's, such as HttpMessageHandler, it gives only a fake.</p>
+                        }
+                    </div>
                 }
                 @if (portOf.Side == Side.Driven)
                 {
@@ -273,6 +308,27 @@
     private static string CodeOr(string? code) => string.IsNullOrEmpty(code) ? "(not a usable code name)" : code;
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
+
+    /// <summary>The adapter with an empty Seam box waiting for its name, which goes if it's left empty.</summary>
+    private string? newSeamFor;
+
+    private void SetSeams(AdapterShape adapter, IEnumerable<Seam> seams) =>
+        Ui.Run(() => App.SetAdapterSeams(adapter.Id, [.. seams]));
+
+    private void SetSeam(AdapterShape adapter, int at, Seam seam) =>
+        SetSeams(adapter, adapter.Seams.Select((x, i) => i == at ? seam : x));
+
+    private void StartSeam(AdapterShape adapter)
+    {
+        newSeamFor = adapter.Id;
+        focus = "#sk-seam-new";
+    }
+
+    private void AddSeam(AdapterShape adapter, string name)
+    {
+        newSeamFor = null;
+        SetSeams(adapter, [.. adapter.Seams, new Seam(name)]);
+    }
 
     private Task Activate() => OnActivate.InvokeAsync();
 

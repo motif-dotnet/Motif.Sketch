@@ -75,6 +75,14 @@ svg.scene .hit:hover:not(.sel) .outline { filter: brightness(.96); }
 .section { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .flag-note { font-size: 12px; color: var(--banner-ink); background: var(--banner); border-radius: 6px; padding: 6px 8px; margin: 0 0 10px; }
 .source { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: var(--ink); }
+.seam { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 6px; }
+.seam .row { align-items: center; gap: 4px; }
+.seam .row input { flex: 1; }
+.seam .check { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 400; color: var(--ink); margin: 6px 0 0; }
+.seam .check input { width: auto; }
+.seam .field { margin: 8px 0 0; }
+.seam-none { margin-bottom: 6px; }
+.ro .seam { border-color: transparent; padding: 0 0 6px; }
 .source span { flex: 1; }
 
 .unplaced { left: 12px; top: 12px; width: 232px; max-height: calc(100% - 24px); overflow: auto; }

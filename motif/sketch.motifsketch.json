@@ -213,7 +213,11 @@
             "technology": "File System Access API, download fallback",
             "description": "Saved projects: one file per system holding the context diagram and, once started, its ports-and-adapters sketch",
             "kind": "real",
-            "seam": "Project Files",
+            "seams": [
+              {
+                "name": "Project Files"
+              }
+            ],
             "sources": [
               "c5a10a05"
             ]
@@ -233,7 +237,11 @@
             "technology": "Browser storage",
             "description": "Autosaved work in progress and its file handle, so a refresh or closed tab loses nothing and Save still goes to the same file",
             "kind": "real",
-            "seam": "Browser Storage",
+            "seams": [
+              {
+                "name": "Browser Storage"
+              }
+            ],
             "sources": [
               "c5a10a06"
             ]
@@ -353,7 +361,11 @@
             "technology": "File System Access API, download fallback",
             "description": "The project's glossary, motif/glossary.md, which Export glossary adds the sketch's terms to",
             "kind": "real",
-            "seam": "Glossary Files",
+            "seams": [
+              {
+                "name": "Glossary Files"
+              }
+            ],
             "sources": [
               "c5a10a0b"
             ]

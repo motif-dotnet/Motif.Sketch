@@ -61,8 +61,22 @@ public static class ProjectValidator
                 problems.Add($"'{adapter.Name}' on '{port.Name}' is a checks adapter, but checks belong on driving ports only.");
 
         foreach (var port in sketch.Ports)
-            foreach (var adapter in port.Adapters.Where(a => a.Seam is not null && !Project.CanHaveSeam(port, a.Kind)))
-                problems.Add($"'{adapter.Name}' on '{port.Name}' has a Seam, but only a driven real or simulated adapter can have one.");
+            foreach (var adapter in port.Adapters.Where(a => a.Seams.Count > 0))
+            {
+                var which = $"'{adapter.Name}' on '{port.Name}'";
+                if (!Project.CanHaveSeam(port, adapter.Kind))
+                    problems.Add($"{which} has a Seam, "
+                        + "but only a driven real or simulated adapter can have one.");
+                if (adapter.Seams.Any(x => string.IsNullOrWhiteSpace(x.Name)))
+                    problems.Add($"{which} has a Seam with no name.");
+                if (Project.RepeatedSeam(adapter.Seams) is { } repeated)
+                    problems.Add($"{which} has more than one Seam called '{repeated}'.");
+                var ownFaked = adapter.Seams
+                    .Where(x => !x.Platform && (x.Fake ?? x.FakePackage) is not null);
+                foreach (var seam in ownFaked)
+                    problems.Add($"{which} names a fake for its Seam '{seam.Name}', "
+                        + "but only the platform's Seams name their fakes.");
+            }
 
         var sources = sketch.Adapters.SelectMany(a => a.Sources).ToList();
         foreach (var source in sources.Distinct())

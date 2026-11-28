@@ -185,10 +185,12 @@ public static class PlanMarkdown
                 .Concat(plan.Seams.Select(x => x.FakeFolder))
                 .Distinct().Select(f => $"`{f}/`");
             var what = plan.Seams.Count == 0 ? "every fake driven adapter" : "every fake Fitting, and every fake of a port whose adapters are their own Fittings";
-            Line($"- `{fakes.Name}` (`{fakes.Folder}/`): {what}, with a folder per port ({string.Join(", ", folders)}). The namespace is flat: `{fakes.Namespace}`.");
+            var packages = fakes.Packages.Count == 0 ? "" : $" Packages: {string.Join(", ", fakes.Packages.Select(p => $"`{p}`"))}.";
+            Line($"- `{fakes.Name}` (`{fakes.Folder}/`): {what}, with a folder per port ({string.Join(", ", folders)}). The namespace is flat: `{fakes.Namespace}`.{packages}");
         }
         var specs = plan.Project(ProjectRole.Specs);
-        Line($"- `{specs.Name}` (`{specs.Folder}/`): xUnit. Packages: {string.Join(", ", specs.Packages.Select(p => $"`{p}`"))}. Keep the template's packages and add `AwesomeAssertions`.");
+        var added = specs.Packages.Count > SolutionPlanner.SpecPackages.Count ? "the others" : "`AwesomeAssertions`";
+        Line($"- `{specs.Name}` (`{specs.Folder}/`): xUnit. Packages: {string.Join(", ", specs.Packages.Select(p => $"`{p}`"))}. Keep the template's packages and add {added}.");
         var wiring = plan.Seams.Count == 0 ? "the fake adapters" : "the real adapters over their fake Fittings, and the other fakes,";
         Line($"  Add one placeholder spec class with a single passing `[Fact]`, so `dotnet test` runs. Specs wire {wiring} up by hand; there is no composition root yet.");
         var browser = plan.Projects.Where(p => p.Template == "razorclasslib").ToList();
@@ -244,47 +246,68 @@ public static class PlanMarkdown
     }
 
     /// <summary>
-    /// The deep adapters: each Seam with its real and fake Fitting, and an example of the stubs,
-    /// from the first Seam.
+    /// The deep adapters: each Seam with its real and fake Fitting, and an example of the stubs, from
+    /// the first of the app's own Seams, or failing that the first platform Seam.
     /// </summary>
     private static void WriteSeams(SolutionPlan plan, Action<string> line)
     {
         void Line(string text = "") => line(text);
         var fakes = plan.Project(ProjectRole.Fakes);
-        var first = plan.Seams[0];
+        var first = plan.Seams.FirstOrDefault(x => !x.Platform) ?? plan.Seams[0];
         var port = plan.Ports.First(p => p.Name == first.Port);
         var adapter = port.Adapters.First(a => a.Name == first.Adapters[0]);
         var ns = plan.Projects.First(p => p.Name == first.Project).Namespace;
-        var parameter = char.ToLowerInvariant(first.Name[0]) + first.Name[1..];
+        var platform = plan.Seams.Where(x => x.Platform).ToList();
+        var parameters = string.Join(", ", adapter.Seams.Select(x => $"{x} {char.ToLowerInvariant(x[0]) + x[1..]}"));
 
         Line("Deep adapters: an adapter with a Seam keeps its own rules, and reaches the outside world through the Seam, an interface it owns. The Seam's Fitting makes one outside call per member, with no branches worth testing. Specs run the real adapter over its fake Fitting, so its port has no fake of its own. The Seam and its real Fitting go in the adapter's project and namespace; the fake Fitting goes in the fakes project, in the port's folder.");
         Line();
+        if (platform.Count > 0)
+        {
+            Line("A Seam the platform provides, such as `HttpMessageHandler`, is reused as it is: there's no interface or real Fitting to write, and the app registers the platform's own. Its fake Fitting derives from the platform's type, or comes from a package.");
+            Line();
+        }
         Line("| Port | Adapters | Seam | Real Fitting | Fake Fitting |");
         Line("|---|---|---|---|---|");
         foreach (var seam in plan.Seams)
-            Line($"| {seam.Port} | {string.Join(", ", seam.Adapters)} | `{seam.Name}` | `{seam.RealFitting}` | `{seam.FakeFitting}` (`{seam.FakeFolder}/`) |");
+        {
+            var real = seam.Platform ? "The platform's" : $"`{seam.RealFitting}`";
+            var fake = seam.FakePackage is { } package
+                ? $"`{seam.FakeFitting}`, from `{package}`"
+                : $"`{seam.FakeFitting}` (`{seam.FakeFolder}/`)";
+            Line($"| {seam.Port} | {string.Join(", ", seam.Adapters)} | `{seam.Name}` | {real} | {fake} |");
+        }
         Line();
-        Line("For each Seam, add the empty interface, its real Fitting and its fake Fitting. Each adapter with a Seam takes it in its one constructor. For example:");
+        Line(platform.Count == 0
+            ? "For each Seam, add the empty interface, its real Fitting and its fake Fitting. Each adapter with a Seam takes it in its one constructor. For example:"
+            : "For each of the app's own Seams, add the empty interface, its real Fitting and its fake Fitting. For each platform Seam whose fake isn't from a package, add only its fake Fitting, overriding any abstract members to throw `NotImplementedException`. Each adapter with Seams takes them all in its one constructor. For example:");
         Line();
         Line("```csharp");
         Line($"namespace {ns};");
         Line();
-        Line($"public interface {first.Name}");
-        Line("{");
-        Line("}");
-        Line();
-        Line($"public sealed class {first.RealFitting} : {first.Name}");
-        Line("{");
-        Line("}");
-        Line();
-        Line($"public sealed class {adapter.Class}({first.Name} {parameter}) : {port.Interfaces[0]}");
+        if (!first.Platform)
+        {
+            Line($"public interface {first.Name}");
+            Line("{");
+            Line("}");
+            Line();
+            Line($"public sealed class {first.RealFitting} : {first.Name}");
+            Line("{");
+            Line("}");
+            Line();
+        }
+        Line($"public sealed class {adapter.Class}({parameters}) : {port.Interfaces[0]}");
         Line("{");
         Line("}");
         Line("```");
         Line();
+        if (first.FakePackage is not null) return;
         Line("```csharp");
-        Line($"using {ns};");
-        Line();
+        if (!first.Platform)
+        {
+            Line($"using {ns};");
+            Line();
+        }
         Line($"namespace {fakes.Namespace};");
         Line();
         Line($"public sealed class {first.FakeFitting} : {first.Name}");

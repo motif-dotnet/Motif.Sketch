@@ -46,7 +46,7 @@ Motif Sketch is built as ports and adapters, exactly as `motif/sketch.motifsketc
 | For exporting diagrams | driven | **SVG Files** (File System Access API, download fallback) | - (its own Fitting) | Fake for exporting diagrams |
 | For exporting the plan | driven | **Markdown File** (File System Access API, download fallback) | - (its own Fitting) | Fake for exporting the plan |
 | For copying | driven | **Browser Clipboard** (Clipboard API) | - (its own Fitting) | Fake for copying |
-| For opening repos | driven | **GitHub** (raw.githubusercontent.com) | `HttpMessageHandler` (the platform's) | Fake GitHub (a fake Fitting) |
+| For opening repos | driven | **GitHub** (raw.githubusercontent.com) | `HttpMessageHandler` (a platform Seam) | Fake GitHub (a fake Fitting) |
 | For exporting the glossary | driven | **Browser Files** (File System Access API, download fallback) | Glossary Files | Fake Glossary Files (a fake Fitting) |
 
 A deep adapter's specs run the real adapter over its fake Fitting, so its port has no fake of its own (decision 63).
@@ -95,9 +95,9 @@ As in HexaSketch, with these changes:
 - **Port** fields: `id`, `name`, optional `description`, `side` (`driving` | `driven`) and `isUser`.
   - The User port always exists in a sketch and can't be deleted.
   - Every driving port starts with a **Specs** adapter of kind `checks`.
-- **Adapter** fields: `id`, `name`, optional `technology`, `description` and `seam`, `kind` and `sources`.
+- **Adapter** fields: `id`, `name`, optional `technology`, `description` and `seams`, `kind` and `sources`.
   - `kind` is `real`, `fake`, `simulated` or **`checks`**. `checks` is allowed on driving ports only: it's a test driver that drives the application, not a stand-in for something the application calls.
-  - **`seam`**: what a deep adapter reaches the outside world through, in the app's terms (`Folder`), as Motif.NET's [adapters design note](https://github.com/motif-dotnet/.github/blob/main/design/adapters.md) has it. Only a driven `real` or `simulated` adapter has one; without it, the adapter is its own Fitting. It's a property of the adapter, not an element, and the sketch draws nothing for it yet (decision 62).
+  - **`seams`**: what a deep adapter reaches the outside world through, as Motif.NET's [adapters design note](https://github.com/motif-dotnet/.github/blob/main/design/adapters.md) has it. Each is `{ "name": "Folder" }`, a Seam of the app's own named in its terms, or a Seam the platform provides (rule 6), `{ "name": "HttpMessageHandler", "platform": true }`, which may name its fake (`"fake": "Fake GitHub"`) and the package the fake comes from (`"fakePackage": "Microsoft.Extensions.TimeProvider.Testing"`). Only a driven `real` or `simulated` adapter has Seams, as many as it reaches through; without any, the adapter is its own Fitting. They're a property of the adapter, not elements, and the sketch draws nothing for them yet (decisions 62 and 68). Written only when there are some.
   - **`sources: [elementId, ...]`**: the context diagram elements this adapter stands for. It can be empty (a hand-made adapter) or **hold several**, e.g. one Web App serving two actors. An element can be a source of at most one adapter.
 - Starting the sketch creates the User port, and **every primary actor becomes a source of one Real adapter on it**, named after the actor (the same as HexaSketch). The user can then merge those adapters.
 - Every other context diagram element waits in an **unplaced list** until the user places it.
@@ -110,7 +110,8 @@ Loading validates the file and reports every problem in a clear message, rather 
 - not exactly one system, or a relationship rule broken
 - an element used as a source by more than one adapter
 - `checks` on a driven port, or a missing User port
-- a `seam` on anything but a driven `real` or `simulated` adapter
+- `seams` on anything but a driven `real` or `simulated` adapter, a Seam with no name, two Seams on one adapter with the same code name, or a `fake` or `fakePackage` on a Seam that isn't the platform's
+- the single `seam` that came before `seams` (decision 68): the problem says how to change it
 
 An invalid file leaves the current project untouched.
 
@@ -186,6 +187,7 @@ Every edit in either view is one undo step: Ctrl+Z / Ctrl+Y. There is one histor
   - A `checks` adapter on a driving port becomes `<Root>.Specs` (xUnit and AwesomeAssertions).
   - A real or simulated adapter's class is `<Port>Via<Way>`, the way being its name, unless that only repeats the port name, in which case the technology is used instead (decision 62). A fake class is `Fake<Port>`.
   - An adapter with a Seam is deep: the plan adds the Seam's interface and its real Fitting to the adapter's project, and its fake Fitting, `Fake<Seam>`, to the fakes, in place of a fake of the port. The fakes and specs projects reference the adapter projects with Seams, so specs run the real adapters over fake Fittings.
+  - A platform Seam gets no interface and no real Fitting: the app registers the platform's own. Its fake Fitting is the `fake` it names, or `Fake<Seam>`, written in the fakes and deriving from the platform's type; or, with a `fakePackage`, the fakes and specs projects reference that package and nothing is written. The adapter's one constructor takes all its Seams. Only the specs reference an adapter project whose Seams are all the platform's. A Seam or fake that doesn't make a usable code name, an own Seam named the same on two ports, or a written fake named the same on two ports, blocks the plan; a fake from a package may serve any number of ports.
   - A port's real adapters keep the order drawn: it's the order they're registered and offered in, the first available the default.
   - The plan warns, in one line, about every port but the User port that isn't named "For …" for what the app uses it for.
 - Both exports warn, but still allow it, when items are unplaced. The plan lists them under "Not placed". Plan problems block the plan export: name clashes, unusable names, or reserved names.

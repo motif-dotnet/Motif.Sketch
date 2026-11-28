@@ -69,7 +69,13 @@ public static class ProjectJson
                         Technology = Blank(a.Technology),
                         Description = Blank(a.Description),
                         Kind = ContextScene.Camel(a.Kind),
-                        Seam = Blank(a.Seam),
+                        Seams = a.Seams.Count == 0 ? null : a.Seams.Select(x => new SeamFile
+                        {
+                            Name = x.Name,
+                            Platform = x.Platform ? true : null,
+                            Fake = Blank(x.Fake),
+                            FakePackage = Blank(x.FakePackage),
+                        }).ToList(),
                         Sources = [.. a.Sources],
                         SourceDeleted = a.SourceDeleted ? true : null,
                     }).ToList(),
@@ -158,6 +164,13 @@ public static class ProjectJson
                         problems.Add($"Adapter '{a.Name ?? a.Id}' has an unknown kind '{a.Kind}'.");
                         continue;
                     }
+                    // Seams were one `seam` before platform Seams; say how to move such a file on.
+                    if (a.Seam is not null)
+                    {
+                        problems.Add($"'{a.Name}' on '{p.Name}' has a `seam`, which is now a `seams` list: " +
+                            $"change it to `\"seams\": [{{ \"name\": \"{a.Seam}\" }}]`.");
+                        continue;
+                    }
                     port.Adapters.Add(new Adapter
                     {
                         Id = a.Id ?? "",
@@ -165,7 +178,8 @@ public static class ProjectJson
                         Technology = Blank(a.Technology),
                         Description = Blank(a.Description),
                         Kind = kind,
-                        Seam = Blank(a.Seam),
+                        Seams = [.. (a.Seams ?? []).Select(x => new Seam(
+                            x.Name?.Trim() ?? "", x.Platform == true, Blank(x.Fake), Blank(x.FakePackage)))],
                         Sources = [.. a.Sources ?? []],
                         SourceDeleted = a.SourceDeleted == true,
                     });
@@ -248,9 +262,20 @@ internal sealed class AdapterFile
     public string? Technology { get; set; }
     public string? Description { get; set; }
     public string? Kind { get; set; }
-    public string? Seam { get; set; }
+    public List<SeamFile>? Seams { get; set; }
     public List<string>? Sources { get; set; }
     public bool? SourceDeleted { get; set; }
+
+    /// <summary>The one Seam an adapter had before platform Seams. Read only to refuse it; never written.</summary>
+    public string? Seam { get; set; }
+}
+
+internal sealed class SeamFile
+{
+    public string? Name { get; set; }
+    public bool? Platform { get; set; }
+    public string? Fake { get; set; }
+    public string? FakePackage { get; set; }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

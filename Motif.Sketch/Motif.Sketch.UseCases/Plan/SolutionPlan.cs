@@ -32,6 +32,7 @@ public sealed record PlannedPort(
 /// <summary>
 /// An adapter. <see cref="Class"/> is null for driving adapters, which keep their template's files.
 /// <see cref="Folder"/> is where its class file goes inside its project ("" for the top level).
+/// <see cref="Seams"/> are the code names of the Seams its one constructor takes, in order.
 /// </summary>
 public sealed record PlannedAdapter(
     string Name,
@@ -42,11 +43,14 @@ public sealed record PlannedAdapter(
     string? Class,
     string Folder,
     string Source,
-    bool AutoAdded);
+    bool AutoAdded,
+    IReadOnlyList<string> Seams);
 
 /// <summary>
 /// The Seam that one or more deep adapters on a port reach the outside world through. The Seam and its
 /// real Fitting go in the adapters' project; the fake Fitting goes in the fakes, in <see cref="FakeFolder"/>.
+/// A <see cref="Platform"/> Seam is the platform's type, with no interface or real Fitting to write
+/// (<see cref="RealFitting"/> is empty); its fake is written, or comes from <see cref="FakePackage"/>.
 /// </summary>
 public sealed record PlannedSeam(
     string Name,
@@ -55,7 +59,9 @@ public sealed record PlannedSeam(
     string Project,
     string RealFitting,
     string FakeFitting,
-    string FakeFolder);
+    string FakeFolder,
+    bool Platform,
+    string? FakePackage);
 
 /// <summary>Everything the plan says, worked out from a project, before it's written as Markdown.</summary>
 public sealed record SolutionPlan(

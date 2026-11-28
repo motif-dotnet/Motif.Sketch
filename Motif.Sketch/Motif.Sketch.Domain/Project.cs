@@ -259,7 +259,7 @@ public sealed class Project
         from.Adapters.Remove(adapter);
         if (from == target && index > oldIndex) index--;
         Insert(target, adapter, index);
-        if (!CanHaveSeam(target, adapter.Kind)) adapter.Seam = null;
+        if (!CanHaveSeam(target, adapter.Kind)) adapter.Seams = [];
     }
 
     /// <summary>Removes an adapter; the elements it stood for return to the unplaced list.</summary>
@@ -278,24 +278,43 @@ public sealed class Project
         CheckKind(port, kind);
         var adapter = Touch(adapterId);
         adapter.Kind = kind;
-        if (!CanHaveSeam(port, kind)) adapter.Seam = null;
+        if (!CanHaveSeam(port, kind)) adapter.Seams = [];
     }
 
     /// <summary>
-    /// Names the Seam a deep adapter reaches the outside world through; blank makes it its own Fitting.
-    /// Only a driven real or simulated adapter has one: a fake is a Fitting itself, and on the driving
-    /// side the view plays the Fitting's part.
+    /// Sets the Seams a deep adapter reaches the outside world through; none makes it its own
+    /// Fitting. Only a driven real or simulated adapter has them: a fake is a Fitting itself, and
+    /// on the driving side the view plays the Fitting's part. Seams with no name are dropped, and
+    /// only the platform's keep a fake and its package: the app's own are faked by name.
     /// </summary>
-    public void SetAdapterSeam(string adapterId, string? seam)
+    public void SetAdapterSeams(string adapterId, IReadOnlyList<Seam> seams)
     {
         var port = PortOf(adapterId);
         var adapter = FindAdapter(adapterId);
-        if (Tidy(seam) is not null && !CanHaveSeam(port, adapter.Kind))
+        var tidy = seams
+            .Where(x => Tidy(x.Name) is not null)
+            .Select(x => x.Platform
+                ? new Seam(x.Name.Trim(), true, Tidy(x.Fake), Tidy(x.FakePackage))
+                : new Seam(x.Name.Trim()))
+            .ToList();
+        if (tidy.Count > 0 && !CanHaveSeam(port, adapter.Kind))
+        {
+            var kind = adapter.Kind.ToString().ToLowerInvariant();
             throw new ProjectRuleException(port.Side == Side.Driving
-                ? "Only a driven adapter has a Seam: on the driving side, the view plays the Fitting's part."
-                : $"A {adapter.Kind.ToString().ToLowerInvariant()} adapter has no Seam: a fake is a Fitting itself.");
-        Touch(adapterId).Seam = Tidy(seam);
+                ? "Only a driven adapter has Seams: "
+                    + "on the driving side, the view plays the Fitting's part."
+                : $"A {kind} adapter has no Seams: a fake is a Fitting itself.");
+        }
+        if (RepeatedSeam(tidy) is { } repeated)
+            throw new ProjectRuleException(
+                $"'{adapter.Name}' can't have more than one Seam called '{repeated}'.");
+        Touch(adapterId).Seams = tidy;
     }
+
+    /// <summary>The code name of a Seam that's there more than once, or null.</summary>
+    public static string? RepeatedSeam(IEnumerable<Seam> seams) =>
+        seams.GroupBy(x => CodeName.From(x.Name), StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(g => g.Key.Length > 0 && g.Count() > 1)?.Key;
 
     /// <summary>Whether an adapter of this kind on this port can reach the outside world through a Seam.</summary>
     public static bool CanHaveSeam(Port port, AdapterKind kind) =>
