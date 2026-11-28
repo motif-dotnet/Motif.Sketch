@@ -336,15 +336,16 @@
             "technology": "raw.githubusercontent.com (HttpClient)",
             "description": "Public repos, whose motif/ folder holds a project's sketch",
             "kind": "real",
+            "seams": [
+              {
+                "name": "HttpMessageHandler",
+                "platform": true,
+                "fake": "Fake GitHub"
+              }
+            ],
             "sources": [
               "c5a10a0c"
             ]
-          },
-          {
-            "id": "d6b20d15",
-            "name": "Fake for opening repos",
-            "kind": "fake",
-            "sources": []
           }
         ]
       },

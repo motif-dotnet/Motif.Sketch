@@ -63,7 +63,7 @@ Motif.Sketch.sln
 | `Motif.Sketch.ForOpeningRepos` | `Motif.Sketch.UseCases` |
 | `Motif.Sketch.ForExportingTheGlossary` | `Motif.Sketch.UseCases` |
 | `Motif.Sketch.Fakes` | `Motif.Sketch.UseCases`, `Motif.Sketch.ForStoringProjects`, `Motif.Sketch.ForAutosaving`, `Motif.Sketch.ForExportingTheGlossary` |
-| `Motif.Sketch.Specs` | `Motif.Sketch.UseCases`, `Motif.Sketch.Fakes`, `Motif.Sketch.ForStoringProjects`, `Motif.Sketch.ForAutosaving`, `Motif.Sketch.ForExportingTheGlossary` |
+| `Motif.Sketch.Specs` | `Motif.Sketch.UseCases`, `Motif.Sketch.Fakes`, `Motif.Sketch.ForStoringProjects`, `Motif.Sketch.ForAutosaving`, `Motif.Sketch.ForOpeningRepos`, `Motif.Sketch.ForExportingTheGlossary` |
 
 Rules:
 
@@ -241,7 +241,6 @@ Kinds: **Real** is the production adapter; **Fake** is a simple in-process stand
 | For copying | Browser Clipboard | Real | Browser Clipboard API (JS interop) | `Motif.Sketch.ForCopying` | `ForCopyingViaBrowserClipboard` | Context diagram: Clipboard |
 | For copying | Fake for copying | Fake | - | `Motif.Sketch.Fakes` (`ForCopying/`) | `FakeForCopying` | Added in the sketch |
 | For opening repos | GitHub | Real | raw.githubusercontent.com (HttpClient) | `Motif.Sketch.ForOpeningRepos` | `ForOpeningReposViaGitHub` | Context diagram: GitHub |
-| For opening repos | Fake for opening repos | Fake | - | `Motif.Sketch.Fakes` (`ForOpeningRepos/`) | `FakeForOpeningRepos` | Added in the sketch |
 | For exporting the glossary | Browser Files | Real | File System Access API, download fallback | `Motif.Sketch.ForExportingTheGlossary` | `ForExportingTheGlossaryViaBrowserFiles` | Context diagram: Glossary Files |
 
 For each driven adapter, add the stub class named above implementing its port's interface, in its project's namespace and in the folder shown. For example:
@@ -256,13 +255,16 @@ public sealed class ForStoringProjectsViaBrowserFiles : ForStoringProjects
 
 Deep adapters: an adapter with a Seam keeps its own rules, and reaches the outside world through the Seam, an interface it owns. The Seam's Fitting makes one outside call per member, with no branches worth testing. Specs run the real adapter over its fake Fitting, so its port has no fake of its own. The Seam and its real Fitting go in the adapter's project and namespace; the fake Fitting goes in the fakes project, in the port's folder.
 
+A Seam the platform provides, such as `HttpMessageHandler`, is reused as it is: there's no interface or real Fitting to write, and the app registers the platform's own. Its fake Fitting derives from the platform's type, or comes from a package.
+
 | Port | Adapters | Seam | Real Fitting | Fake Fitting |
 |---|---|---|---|---|
 | For storing projects | Browser Files | `ProjectFiles` | `JsInteropProjectFiles` | `FakeProjectFiles` (`ForStoringProjects/`) |
 | For autosaving | IndexedDB | `BrowserStorage` | `JsInteropBrowserStorage` | `FakeBrowserStorage` (`ForAutosaving/`) |
+| For opening repos | GitHub | `HttpMessageHandler` | The platform's | `FakeGitHub` (`ForOpeningRepos/`) |
 | For exporting the glossary | Browser Files | `GlossaryFiles` | `JsInteropGlossaryFiles` | `FakeGlossaryFiles` (`ForExportingTheGlossary/`) |
 
-For each Seam, add the empty interface, its real Fitting and its fake Fitting. Each adapter with a Seam takes it in its one constructor. For example:
+For each of the app's own Seams, add the empty interface, its real Fitting and its fake Fitting. For each platform Seam whose fake isn't from a package, add only its fake Fitting, overriding any abstract members to throw `NotImplementedException`. Each adapter with Seams takes them all in its one constructor. For example:
 
 ```csharp
 namespace Motif.Sketch.Adapters;
@@ -306,7 +308,7 @@ Adapter notes:
 
 ## 7. Fakes and specs
 
-- `Motif.Sketch.Fakes` (`Checks/Motif.Sketch.Fakes/`): every fake Fitting, and every fake of a port whose adapters are their own Fittings, with a folder per port (`ForExportingDiagrams/`, `ForExportingThePlan/`, `ForCopying/`, `ForOpeningRepos/`, `ForStoringProjects/`, `ForAutosaving/`, `ForExportingTheGlossary/`). The namespace is flat: `Motif.Sketch.Fakes`.
+- `Motif.Sketch.Fakes` (`Checks/Motif.Sketch.Fakes/`): every fake Fitting, and every fake of a port whose adapters are their own Fittings, with a folder per port (`ForExportingDiagrams/`, `ForExportingThePlan/`, `ForCopying/`, `ForStoringProjects/`, `ForAutosaving/`, `ForOpeningRepos/`, `ForExportingTheGlossary/`). The namespace is flat: `Motif.Sketch.Fakes`.
 - `Motif.Sketch.Specs` (`Checks/Motif.Sketch.Specs/`): xUnit. Packages: `Microsoft.NET.Test.Sdk`, `xunit`, `xunit.runner.visualstudio`, `coverlet.collector`, `AwesomeAssertions`. Keep the template's packages and add `AwesomeAssertions`.
   Add one placeholder spec class with a single passing `[Fact]`, so `dotnet test` runs. Specs wire the real adapters over their fake Fittings, and the other fakes, up by hand; there is no composition root yet.
 - The browser adapters (`Motif.Sketch.ForStoringProjects`, `Motif.Sketch.ForAutosaving`, `Motif.Sketch.ForExportingDiagrams`, `Motif.Sketch.ForExportingThePlan`, `Motif.Sketch.ForCopying`, `Motif.Sketch.ForExportingTheGlossary`) also take `Microsoft.JSInterop`: each reaches the browser through a small JS module it ships as a static web asset.
