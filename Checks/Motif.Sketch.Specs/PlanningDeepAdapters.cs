@@ -11,7 +11,7 @@ public sealed class PlanningDeepAdapters
     {
         var h = await Harness.WithExample();
         h.ClearSeams();
-        h.Tasks.SetAdapterSeam(h.Adapter("IndexedDB").Id, "Browser Storage");
+        h.Tasks.SetAdapterSeams(h.Adapter("IndexedDB").Id, [new("Browser Storage")]);
         return h;
     }
 
@@ -119,7 +119,7 @@ public sealed class PlanningDeepAdapters
         var h = await WithDeepAutosave();
         var other = h.Tasks.AddAdapter(h.Port("For autosaving").Id);
         h.Tasks.RenameAdapter(other, "Local Storage");
-        h.Tasks.SetAdapterSeam(other, "Browser Storage");
+        h.Tasks.SetAdapterSeams(other, [new("Browser Storage")]);
 
         var md = await Plan(h);
 
@@ -133,7 +133,7 @@ public sealed class PlanningDeepAdapters
     public async Task A_Seam_that_cant_be_named_blocks_the_plan(string seam, string problem)
     {
         var h = await Harness.WithExample();
-        h.Tasks.SetAdapterSeam(h.Adapter("IndexedDB").Id, seam);
+        h.Tasks.SetAdapterSeams(h.Adapter("IndexedDB").Id, [new(seam)]);
 
         var outcome = await h.Tasks.ExportPlan();
 
@@ -172,10 +172,115 @@ public sealed class PlanningDeepAdapters
     public async Task The_same_Seam_on_two_ports_blocks_the_plan()
     {
         var h = await WithDeepAutosave();
-        h.Tasks.SetAdapterSeam(h.Adapter("SVG Files").Id, "Browser Storage");
+        h.Tasks.SetAdapterSeams(h.Adapter("SVG Files").Id, [new("Browser Storage")]);
 
         var outcome = await h.Tasks.ExportPlan();
 
         outcome.Problems.Should().Contain(p => p.Contains("'BrowserStorage'") && p.Contains("more than one port"));
+    }
+
+    private static readonly Seam GitHubHandler = new("HttpMessageHandler", Platform: true, Fake: "Fake GitHub");
+
+    private static readonly Seam Clock =
+        new("TimeProvider", Platform: true, Fake: "FakeTimeProvider",
+            FakePackage: "Microsoft.Extensions.TimeProvider.Testing");
+
+    /// <summary>The example with no Seams but these on its GitHub adapter, and no fake of its port.</summary>
+    private static async Task<Harness> WithGitHubOver(params Seam[] seams)
+    {
+        var h = await Harness.WithExample();
+        h.ClearSeams();
+        var port = h.Port("For opening repos");
+        foreach (var fake in port.Adapters.Where(a => a.Kind == AdapterKind.Fake).ToList())
+            h.Tasks.RemoveAdapter(fake.Id);
+        h.Tasks.SetAdapterSeams(h.Adapter("GitHub").Id, seams);
+        return h;
+    }
+
+    [Fact]
+    public async Task A_platform_Seam_gets_a_fake_Fitting_but_no_interface_or_real_Fitting()
+    {
+        var md = await Plan(await WithGitHubOver(GitHubHandler));
+
+        md.Should().Contain(
+            "| For opening repos | GitHub | `HttpMessageHandler` | The platform's | `FakeGitHub` (`ForOpeningRepos/`) |");
+        md.Should().Contain("public sealed class FakeGitHub : HttpMessageHandler");
+        md.Should().NotContain("interface HttpMessageHandler")
+            .And.NotContain("FakeForOpeningRepos");
+    }
+
+    [Fact]
+    public void A_platform_Seams_fake_is_named_for_the_Seam_unless_it_names_its_own()
+    {
+        SolutionPlanner.FakeFor(new Seam("HttpMessageHandler", Platform: true))
+            .Should().Be("FakeHttpMessageHandler");
+        SolutionPlanner.FakeFor(GitHubHandler).Should().Be("FakeGitHub");
+        SolutionPlanner.FakeFor(new Seam("Browser Storage")).Should().Be("FakeBrowserStorage");
+    }
+
+    [Fact]
+    public async Task A_fake_from_a_package_is_referenced_by_the_fakes_and_specs_and_isnt_written()
+    {
+        var md = await Plan(await WithGitHubOver(Clock));
+
+        md.Should().Contain(
+            "| For opening repos | GitHub | `TimeProvider` | The platform's | `FakeTimeProvider`, from `Microsoft.Extensions.TimeProvider.Testing` |");
+        md.Should().Contain(
+            "(`Checks/Motif.Sketch.Fakes/`): every fake Fitting, and every fake of a port whose adapters are their own Fittings, with a folder per port (")
+            .And.Contain("Packages: `Microsoft.Extensions.TimeProvider.Testing`.");
+        md.Should().Contain("Packages: `Microsoft.NET.Test.Sdk`, `xunit`, `xunit.runner.visualstudio`, `coverlet.collector`, `AwesomeAssertions`, `Microsoft.Extensions.TimeProvider.Testing`.");
+        md.Should().NotContain("class FakeTimeProvider");
+    }
+
+    [Fact]
+    public async Task An_adapter_takes_every_Seam_in_its_one_constructor()
+    {
+        var md = await Plan(await WithGitHubOver(GitHubHandler, Clock));
+
+        md.Should().Contain(
+            "public sealed class ForOpeningReposViaGitHub(HttpMessageHandler httpMessageHandler, TimeProvider timeProvider) : ForOpeningRepos");
+    }
+
+    [Fact]
+    public async Task The_specs_reference_an_adapter_with_only_platform_Seams_and_the_fakes_dont()
+    {
+        var md = await Plan(await WithGitHubOver(GitHubHandler));
+
+        md.Should().Contain("| `Motif.Sketch.Fakes` | `Motif.Sketch.UseCases` |");
+        md.Should().Contain(
+            "| `Motif.Sketch.Specs` | `Motif.Sketch.UseCases`, `Motif.Sketch.Fakes`, `Motif.Sketch.ForOpeningRepos` |");
+    }
+
+    [Fact]
+    public async Task The_same_written_fake_on_two_ports_blocks_the_plan()
+    {
+        var h = await WithGitHubOver(new Seam("HttpMessageHandler", Platform: true));
+        h.Tasks.SetAdapterSeams(h.Adapter("SVG Files").Id, [new("HttpMessageHandler", Platform: true)]);
+
+        var outcome = await h.Tasks.ExportPlan();
+
+        outcome.Problems.Should().Contain(p => p.Contains("'FakeHttpMessageHandler'") && p.Contains("more than one port"));
+    }
+
+    [Fact]
+    public async Task A_fake_from_a_package_can_serve_two_ports()
+    {
+        var h = await WithGitHubOver(Clock);
+        h.Tasks.SetAdapterSeams(h.Adapter("SVG Files").Id, [Clock]);
+
+        var md = await Plan(h);
+
+        md.Should().Contain("Packages: `Microsoft.Extensions.TimeProvider.Testing`.");
+    }
+
+    [Fact]
+    public async Task A_fake_that_cant_be_named_blocks_the_plan()
+    {
+        var h = await WithGitHubOver(GitHubHandler with { Fake = "42" });
+
+        var outcome = await h.Tasks.ExportPlan();
+
+        outcome.Succeeded.Should().BeFalse();
+        outcome.Problems.Should().Contain(p => p.Contains("'42'") && p.Contains("usable code name"));
     }
 }

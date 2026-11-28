@@ -46,36 +46,106 @@ public sealed class Files
     }
 
     [Fact]
-    public async Task A_Seam_is_saved_on_its_adapter_and_left_out_when_there_is_none()
+    public async Task Seams_are_saved_on_their_adapter_and_left_out_when_there_are_none()
     {
         var h = await Harness.WithExample();
         h.ClearSeams();
         await h.Tasks.SaveAs();
-        h.ProjectFiles.Writes[^1].Text.Should().NotContain("\"seam\"");
+        h.ProjectFiles.Writes[^1].Text.Should().NotContain("\"seams\"");
 
-        h.Tasks.SetAdapterSeam(h.Adapter("IndexedDB").Id, "Browser Storage");
+        h.Tasks.SetAdapterSeams(h.Adapter("IndexedDB").Id, [new Seam("Browser Storage")]);
         await h.Tasks.SaveAs();
         var saved = h.ProjectFiles.Writes[^1].Text;
-        saved.Should().Contain("\"seam\": \"Browser Storage\"");
+        saved.Should().Contain(
+            "\"seams\": [\n              {\n                \"name\": \"Browser Storage\"\n              }\n            ],");
 
         h.ProjectFiles.NextOpen = h.ProjectFiles.FileOf("again.motifsketch.json", saved);
         (await h.Tasks.Open()).Succeeded.Should().BeTrue();
-        h.Adapter("IndexedDB").Seam.Should().Be("Browser Storage");
+        h.Adapter("IndexedDB").Seams.Should().Equal(new Seam("Browser Storage"));
     }
 
     [Fact]
-    public async Task A_file_with_a_Seam_on_a_fake_doesnt_open()
+    public async Task A_platform_Seam_is_saved_with_its_fake_and_the_package_its_fake_comes_from()
+    {
+        var h = await Harness.WithExample();
+        Seam[] seams =
+        [
+            new("HttpMessageHandler", Platform: true, Fake: "Fake GitHub"),
+            new("TimeProvider", Platform: true, Fake: "FakeTimeProvider",
+                FakePackage: "Microsoft.Extensions.TimeProvider.Testing"),
+        ];
+        h.Tasks.SetAdapterSeams(h.Adapter("GitHub").Id, seams);
+        await h.Tasks.SaveAs();
+        var saved = h.ProjectFiles.Writes[^1].Text;
+        saved.Should().Contain(
+            "\"name\": \"HttpMessageHandler\",\n                \"platform\": true,\n                \"fake\": \"Fake GitHub\"\n");
+        saved.Should().Contain(
+            "\"fakePackage\": \"Microsoft.Extensions.TimeProvider.Testing\"");
+
+        h.ProjectFiles.NextOpen = h.ProjectFiles.FileOf("again.motifsketch.json", saved);
+        (await h.Tasks.Open()).Succeeded.Should().BeTrue();
+        h.Adapter("GitHub").Seams.Should().Equal(seams);
+    }
+
+    private static async Task<IReadOnlyList<string>> OpenProblems(string json)
     {
         var h = await Harness.Started();
-        var json = Example.Json().Replace(
-            "\"name\": \"Fake for copying\",", "\"name\": \"Fake for copying\",\n            \"seam\": \"Clipboard\",");
-        json.Should().Contain("\"seam\"");
         h.ProjectFiles.NextOpen = h.ProjectFiles.FileOf("bad.motifsketch.json", json);
-
         var outcome = await h.Tasks.Open();
-
         outcome.Succeeded.Should().BeFalse();
-        outcome.Problems.Should().Contain(p => p.Contains("Fake for copying") && p.Contains("Seam"));
+        return outcome.Problems;
+    }
+
+    /// <summary>The example with these Seams on its IndexedDB adapter, written by hand.</summary>
+    private static string ExampleWithAutosaveSeams(string seams)
+    {
+        var json = Example.Json();
+        var at = json.IndexOf("\"name\": \"IndexedDB\",", StringComparison.Ordinal);
+        at.Should().BePositive();
+        var kind = json.IndexOf("\"kind\": \"real\",", at, StringComparison.Ordinal) + "\"kind\": \"real\",".Length;
+        var end = json.IndexOf("\"sources\"", kind, StringComparison.Ordinal);
+        return json[..kind] + "\n            \"seams\": " + seams + ",\n            " + json[end..];
+    }
+
+    [Fact]
+    public async Task A_file_with_the_old_seam_doesnt_open_and_says_how_to_change_it()
+    {
+        var json = ExampleWithAutosaveSeams("[]").Replace(
+            "\"seams\": []", "\"seam\": \"Browser Storage\"");
+
+        var problems = await OpenProblems(json);
+
+        problems.Should().ContainSingle().Which.Should().Be(
+            "'IndexedDB' on 'For autosaving' has a `seam`, which is now a `seams` list: " +
+            "change it to `\"seams\": [{ \"name\": \"Browser Storage\" }]`.");
+    }
+
+    [Fact]
+    public async Task A_file_with_Seams_on_a_fake_doesnt_open()
+    {
+        var json = Example.Json().Replace(
+            "\"name\": \"Fake for copying\",",
+            "\"name\": \"Fake for copying\",\n            \"seams\": [{ \"name\": \"Clipboard\" }],");
+        json.Should().Contain("\"seams\": [{ \"name\": \"Clipboard\" }]");
+
+        var problems = await OpenProblems(json);
+
+        problems.Should().Contain(p => p.Contains("Fake for copying") && p.Contains("Seam"));
+    }
+
+    [Theory]
+    [InlineData("[{ \"name\": \" \" }]", "'IndexedDB' on 'For autosaving' has a Seam with no name.")]
+    [InlineData("[{ \"name\": \"Browser Storage\" }, { \"name\": \"browser storage\" }]",
+        "'IndexedDB' on 'For autosaving' has more than one Seam called 'BrowserStorage'.")]
+    [InlineData("[{ \"name\": \"Browser Storage\", \"fake\": \"Fake Store\" }]",
+        "'IndexedDB' on 'For autosaving' names a fake for its Seam 'Browser Storage', but only the platform's Seams name their fakes.")]
+    [InlineData("[{ \"name\": \"Browser Storage\", \"fakePackage\": \"Some.Package\" }]",
+        "'IndexedDB' on 'For autosaving' names a fake for its Seam 'Browser Storage', but only the platform's Seams name their fakes.")]
+    public async Task A_file_with_a_Seam_that_breaks_a_rule_doesnt_open(string seams, string problem)
+    {
+        var problems = await OpenProblems(ExampleWithAutosaveSeams(seams));
+
+        problems.Should().Contain(problem);
     }
 
     [Fact]

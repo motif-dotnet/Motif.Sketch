@@ -24,6 +24,8 @@ public sealed class Adapter
     /// </summary>
     public string? Seam { get; set; }
 
+    public List<Seam> Seams { get; set; } = [];
+
     /// <summary>The context diagram elements this adapter stands for. Empty for a hand-made one.</summary>
     public List<string> Sources { get; init; } = [];
 

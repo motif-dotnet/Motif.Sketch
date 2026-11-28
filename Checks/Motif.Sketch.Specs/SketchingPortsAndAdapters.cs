@@ -227,42 +227,66 @@ public sealed class SketchingPortsAndAdapters
     }
 
     [Fact]
-    public async Task A_driven_adapter_can_name_its_Seam_and_a_blank_one_clears_it()
+    public async Task A_driven_adapter_can_have_several_Seams_and_nameless_ones_are_dropped()
     {
         var (h, database) = await ShopWithDatabase();
 
-        h.Tasks.SetAdapterSeam(database, " Order Store ");
-        h.Queries.Sketch!.Adapter(database)!.Seam.Should().Be("Order Store");
+        h.Tasks.SetAdapterSeams(database,
+            [new(" Order Store "), new("  "), new("TimeProvider", Platform: true)]);
+        h.Queries.Sketch!.Adapter(database)!.Seams.Should()
+            .Equal(new Seam("Order Store"), new Seam("TimeProvider", Platform: true));
 
-        h.Tasks.SetAdapterSeam(database, "  ");
-        h.Queries.Sketch!.Adapter(database)!.Seam.Should().BeNull();
+        h.Tasks.SetAdapterSeams(database, []);
+        h.Queries.Sketch!.Adapter(database)!.Seams.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task Only_real_and_simulated_driven_adapters_have_a_Seam()
+    public async Task Only_real_and_simulated_driven_adapters_have_Seams()
     {
         var (h, database) = await ShopWithDatabase();
         var fake = h.Tasks.AddAdapter(h.Queries.Sketch!.Adapter(database)!.PortId, AdapterKind.Fake);
 
-        h.Invoking(x => x.Tasks.SetAdapterSeam(x.Adapter("Customer").Id, "Browser"))
+        h.Invoking(x => x.Tasks.SetAdapterSeams(x.Adapter("Customer").Id, [new("Browser")]))
             .Should().Throw<ProjectRuleException>().WithMessage("*driven*");
-        h.Invoking(x => x.Tasks.SetAdapterSeam(fake, "Orders"))
+        h.Invoking(x => x.Tasks.SetAdapterSeams(fake, [new("Orders")]))
             .Should().Throw<ProjectRuleException>().WithMessage("*fake*");
     }
 
     [Fact]
-    public async Task Making_an_adapter_a_fake_or_moving_it_to_a_driving_port_drops_its_Seam()
+    public async Task An_adapter_cant_have_two_Seams_with_the_same_name()
+    {
+        var (h, database) = await ShopWithDatabase();
+        h.Tasks.SetAdapterSeams(database, [new("Order Store")]);
+
+        h.Invoking(x => x.Tasks.SetAdapterSeams(database, [new("Order Store"), new("order store")]))
+            .Should().Throw<ProjectRuleException>().WithMessage("*more than one Seam called 'OrderStore'*");
+        h.Queries.Sketch!.Adapter(database)!.Seams.Should().Equal(new Seam("Order Store"));
+    }
+
+    [Fact]
+    public async Task Only_the_platforms_Seams_keep_a_fake_and_its_package()
+    {
+        var (h, database) = await ShopWithDatabase();
+
+        h.Tasks.SetAdapterSeams(database,
+            [new("Order Store", Fake: "Fake Orders", FakePackage: "Orders.Testing")]);
+
+        h.Queries.Sketch!.Adapter(database)!.Seams.Should().Equal(new Seam("Order Store"));
+    }
+
+    [Fact]
+    public async Task Making_an_adapter_a_fake_or_moving_it_to_a_driving_port_drops_its_Seams()
     {
         var (h, database) = await ShopWithDatabase();
         var payments = h.Tasks.PlaceOnNewPort(h.Element("Payments").Id, Side.Driven);
-        h.Tasks.SetAdapterSeam(database, "Order Store");
-        h.Tasks.SetAdapterSeam(payments, "Card Gateway");
+        h.Tasks.SetAdapterSeams(database, [new("Order Store")]);
+        h.Tasks.SetAdapterSeams(payments, [new("HttpMessageHandler", Platform: true)]);
 
         h.Tasks.SetAdapterKind(database, AdapterKind.Fake);
         h.Tasks.MoveAdapter(payments, h.Port("User").Id);
 
-        h.Queries.Sketch!.Adapter(database)!.Seam.Should().BeNull();
-        h.Queries.Sketch!.Adapter(payments)!.Seam.Should().BeNull();
+        h.Queries.Sketch!.Adapter(database)!.Seams.Should().BeEmpty();
+        h.Queries.Sketch!.Adapter(payments)!.Seams.Should().BeEmpty();
     }
 
     [Fact]

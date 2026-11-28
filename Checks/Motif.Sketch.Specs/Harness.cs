@@ -55,8 +55,8 @@ public sealed class Harness
     /// <summary>Takes every Seam off the sketch, leaving its adapters thin.</summary>
     public void ClearSeams()
     {
-        foreach (var adapter in Adapters.Where(a => a.Seam is not null).ToList())
-            Tasks.SetAdapterSeam(adapter.Id, null);
+        foreach (var adapter in Adapters.Where(a => a.Seams.Count > 0).ToList())
+            Tasks.SetAdapterSeams(adapter.Id, []);
     }
 
     public ElementView Element(string name) => Queries.Context.Elements.Single(e => e.Name == name);

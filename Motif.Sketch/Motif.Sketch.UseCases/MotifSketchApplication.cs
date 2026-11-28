@@ -510,6 +510,8 @@ public sealed class MotifSketchApplication : ForDoing, ForSeeing
     public void SetAdapterKind(string adapterId, AdapterKind kind) => Edit(p => p.SetAdapterKind(adapterId, kind));
     public void SetAdapterSeam(string adapterId, string? seam) => Edit(p => p.SetAdapterSeam(adapterId, seam));
 
+    public void SetAdapterSeams(string adapterId, IReadOnlyList<Seam> seams) => throw new NotImplementedException();
+
     public void Undo()
     {
         if (!CanUndo) return;

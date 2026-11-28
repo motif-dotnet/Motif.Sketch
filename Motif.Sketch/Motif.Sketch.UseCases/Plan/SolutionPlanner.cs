@@ -138,6 +138,8 @@ public static partial class SolutionPlanner
         return way.StartsWith(via, StringComparison.Ordinal) && way.Length > via.Length ? way : via + way;
     }
 
+    public static string FakeFor(Seam seam) => throw new NotImplementedException();
+
     /// <summary>A technology as a code name, without its brackets: "Folder picker (JS interop)" is FolderPicker.</summary>
     private static string Technology(string? technology)
     {

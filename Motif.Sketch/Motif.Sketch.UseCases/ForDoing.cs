@@ -143,6 +143,7 @@ public interface ForDoing
     void DescribeAdapter(string adapterId, string? description);
     void SetAdapterKind(string adapterId, AdapterKind kind);
     void SetAdapterSeam(string adapterId, string? seam);
+    void SetAdapterSeams(string adapterId, IReadOnlyList<Seam> seams);
 
     void Undo();
     void Redo();

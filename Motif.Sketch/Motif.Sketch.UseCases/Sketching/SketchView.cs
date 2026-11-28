@@ -23,6 +23,7 @@ public sealed record AdapterShape(
     string? Description,
     AdapterKind Kind,
     string? Seam,
+    IReadOnlyList<Seam> Seams,
     bool CanHaveSeam,
     IReadOnlyList<SourceView> Sources,
     bool SourceDeleted,
@@ -190,7 +191,7 @@ public static class SketchLayout
                 .Select(diagram.Find).OfType<Element>()
                 .Select(e => new SourceView(e.Id, e.Name, e.Type)).ToList();
             adapters.Add(new AdapterShape(adapter.Id, port.Id, adapter.Name, adapter.Technology, adapter.Description,
-                adapter.Kind, adapter.Seam, Project.CanHaveSeam(port, adapter.Kind), sources, adapter.SourceDeleted, caption, box,
+                adapter.Kind, adapter.Seam, adapter.Seams, Project.CanHaveSeam(port, adapter.Kind), sources, adapter.SourceDeleted, caption, box,
                 new Line(TowardsEdge(centre, target, radius), target)));
         }
 
