@@ -25,9 +25,11 @@ jobs:
       # To find the newest mutation report.
       actions: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
 
@@ -88,15 +90,29 @@ jobs:
       - name: Add the mutation report
         env:
           GH_TOKEN: ${{ github.token }}
+        # Only a report from nightly.yml on this repo's main: a pull request's run, a fork's in
+        # particular, can upload an artifact with the same name. And only its JSON goes on the site.
         run: |
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mutation-report" \
-            --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty')
+            --jq '[.artifacts[] | select(.expired | not)
+                   | select(.workflow_run.head_branch == "main")
+                   | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
+                  ][0].workflow_run.id // empty')
           if [ -n "$run" ]; then
-            gh run download "$run" -R "$GITHUB_REPOSITORY" -n mutation-report \
-              -D publish/wwwroot/motif
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
+              --jq 'select(.path == ".github/workflows/nightly.yml"
+                           and (.event == "schedule" or .event == "workflow_dispatch")) | .id')
+          fi
+          if [ -n "$run" ]; then
+            report=$(mktemp -d)
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n mutation-report -D "$report"
+            mkdir -p publish/wwwroot/motif
+            cp "$report/mutation-report.json" publish/wwwroot/motif/
+          else
+            echo "No mutation report from a nightly run on main, so none is added."
           fi
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: publish/wwwroot
           # Keep the .nojekyll made above: from v4 the action leaves dotfiles out.
@@ -115,4 +131,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
