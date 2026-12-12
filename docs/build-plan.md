@@ -162,5 +162,5 @@ The small "save a file" helper is copied into the Projects, DiagramExports and S
   - the plan golden file
   - snapshot link round trip and bad-link errors
   - Viewer mode never writing autosave
-- Each phase is deployed to `https://<user>.github.io/Motif.Sketch/` by the workflow and checked in the browser pane against `docs/mockups/v2.html` and `docs/manual-checks.md`.
+- Each phase is deployed to `https://<user>.github.io/Motif.Sketch/` by the workflow and checked in the browser pane against `docs/manual-checks.md`.
 - The SPEC §8 acceptance checklist is ticked off at the end of phase 7.
