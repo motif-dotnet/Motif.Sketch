@@ -27,20 +27,24 @@ jobs:
       - name: Check the kit is up to date
         run: bash scripts/sync-suite.sh --check
 
+  # The kit's code runs here, in the tests and in the sync script the kit replaces, so this job
+  # can't push. It hands its change to the commit job as a patch.
   sync:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write
-      actions: write
+    outputs:
+      changed: ${{ steps.sync.outputs.changed }}
+      base: ${{ steps.sync.outputs.base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
       - name: Sync the kit
         id: sync
         run: |
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           bash scripts/sync-suite.sh
           if [ -n "$(git status --porcelain)" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "Already up to date."; fi
 
@@ -52,18 +56,60 @@ jobs:
         if: steps.sync.outputs.changed == 'true'
         run: dotnet test Motif.Sketch.sln -c Release
 
-      - name: Commit to main
+      - name: Make the patch
         if: steps.sync.outputs.changed == 'true'
+        run: |
+          git add -A
+          git diff --cached --binary --no-renames > "$RUNNER_TEMP/kit.patch"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.sync.outputs.changed == 'true'
+        with:
+          name: kit-sync
+          path: ${{ runner.temp }}/kit.patch
+          retention-days: 1
+          if-no-files-found: error
+
+  # Runs none of the kit's code, and takes nothing from the patch but the kit's own files.
+  commit:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit the tests ran on: if main has moved since, the push fails rather than land
+          # an untested mix.
+          ref: ${{ needs.sync.outputs.base }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kit-sync
+          path: ${{ runner.temp }}/kit-sync
+      - name: Apply the kit's files
+        run: |
+          git apply --index "$RUNNER_TEMP/kit-sync/kit.patch"
+          outside=$(git diff --cached --name-only --no-renames |
+            grep -vE '^(Motif\.Sketch\.App/(Suite/|wwwroot/css/motif\.css$|wwwroot/fonts/)|scripts/sync-suite\.sh$)' || true)
+          # Links could point a later build outside the kit's files.
+          links=$(git diff --cached --raw --no-renames | awk '$2 ~ /^1[26]0000$/' || true)
+          if [ -n "$outside$links" ]; then
+            echo "The sync changed more than the kit's own files, so nothing is committed:"
+            printf '%s\n' "$outside" "$links"
+            exit 1
+          fi
+
+      - name: Commit to main
         run: |
           kit=$(git ls-remote https://github.com/motif-dotnet/.github.git refs/heads/main | cut -c1-7)
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
           git commit -m "Sync the Motif web kit" -m "From motif-dotnet/.github $kit, by the daily kit sync. Tests passed before it was committed."
           git push origin HEAD:main
       # A push made with the workflow's own token doesn't start other workflows, so start the deploy by hand.
       - name: Deploy
-        if: steps.sync.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --ref main
