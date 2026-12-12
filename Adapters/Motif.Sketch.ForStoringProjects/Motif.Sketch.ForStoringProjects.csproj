@@ -9,7 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.JSInterop" Version="10.0.14" />
+    <PackageReference Include="Microsoft.JSInterop" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
