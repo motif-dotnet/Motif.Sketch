@@ -24,7 +24,7 @@
 
     @if (App.SketchScene is { } scene)
     {
-        <DiagramCanvas @ref="canvas" Scene="scene" Selected="@Selection" DropTarget="@dropTarget" FitKey="FitKey"
+        <DiagramCanvas @ref="canvas" Scene="scene" Selected="@Selection" DropTarget="@dropTarget" FitKey="FitKey" Divider="true"
                        CanDrag="@(ReadOnly ? null : CanDrag)"
                        OnPick="Pick" OnOpen="Open" OnDragMove="DragMove" OnDrop="Drop" OnViewChanged="Place">
             @if (Selection is not null && !Collapsed)
@@ -84,7 +84,7 @@
         <span class="label">Sketch</span>
         @if (App.SketchScene is { } mini)
         {
-            <div class="mini"><SceneSvg Scene="mini" /></div>
+            <div class="mini"><SceneSvg Scene="mini" Divider="true" /></div>
             <span class="hint">@ExpandHint</span>
         }
         else if (!ReadOnly)
