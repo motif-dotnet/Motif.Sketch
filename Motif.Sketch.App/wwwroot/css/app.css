@@ -20,10 +20,10 @@ button.title:hover { background: var(--hover); }
 /* Workspace and the three layouts */
 .work { flex: 1; display: flex; min-height: 0; --left: 50%; }
 .pane { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--canvas); }
-.divider { width: 1px; flex: none; background: var(--line-strong); cursor: col-resize; display: none; position: relative; touch-action: none; }
-.divider::after { content: ""; position: absolute; inset: 0 -5px; }
-.divider:hover { background: var(--accent); }
-.s-split .pane.context { flex: 0 0 var(--left); } .s-split .pane.sketch { flex: 1; } .s-split .divider { display: block; }
+.work > .divider { width: 1px; flex: none; background: var(--line-strong); cursor: col-resize; display: none; position: relative; touch-action: none; }
+.work > .divider::after { content: ""; position: absolute; inset: 0 -5px; }
+.work > .divider:hover { background: var(--accent); }
+.s-split .pane.context { flex: 0 0 var(--left); } .s-split .pane.sketch { flex: 1; } .s-split > .divider { display: block; }
 .s-context .pane.context, .s-sketch .pane.sketch { flex: 1; }
 .s-context .pane.sketch, .s-sketch .pane.context { flex: 0 0 136px; }
 .s-context .pane.sketch { border-left: 1px solid var(--line-strong); } .s-sketch .pane.context { border-right: 1px solid var(--line-strong); }

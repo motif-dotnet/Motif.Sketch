@@ -52,7 +52,6 @@ public sealed record SketchView(
     string Title,
     string SystemId,
     HexagonShape Hexagon,
-    Line CentreLine,
     IReadOnlyList<PortShape> Ports,
     Rect Bounds)
 {
@@ -100,8 +99,7 @@ public static class SketchLayout
         var bounds = new Rect(content.X - 20, content.Y - titleSpace - 20, content.Width + 40, content.Height + titleSpace + 40);
         var titleWidth = TextWrap.Width(system.Name, DiagramStyle.SketchTitleFontSize, true);
         if (bounds.Width < titleWidth + 40) bounds = bounds with { Width = titleWidth + 40 };
-        var centreLine = new Line(new(0, bounds.Y), new(0, bounds.Bottom));
-        return new SketchView(system.Name, system.Id, hexagon, centreLine, ports, bounds);
+        return new SketchView(system.Name, system.Id, hexagon, ports, bounds);
     }
 
     public static double AdapterWidth(string name, string? caption) =>
@@ -306,7 +304,6 @@ public static class SketchScene
         var b = view.Bounds;
         var shapes = new List<Shape>
         {
-            Draw.LineOf(view.CentreLine, "$Muted", 1, "6 6", "screen-only"),
             Hexagon(view.Hexagon),
         };
         shapes.AddRange(view.Ports.Select(Port));
